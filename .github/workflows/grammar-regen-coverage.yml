@@ -2,8 +2,9 @@ name: YAML grammar regeneration, coverage and hashes
 
 # JADE H10: statement and branch coverage floors for the grammar tools, with
 #   negative tests (a changed production, every kind of parity difference).
-# JADE H11: the committed grammar files are rebuilt byte for byte from the spec
-#   text and match SHA256SUMS; the receipt binds the digests to the commit.
+# The committed grammar files are also rebuilt byte for byte from the spec text and
+#   checked against SHA256SUMS; the receipt binds the digests to the commit. That is
+#   the source and hash part of JADE H11 only: this repo publishes no hosted page.
 
 on:
   pull_request:
