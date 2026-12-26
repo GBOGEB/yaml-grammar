@@ -39,6 +39,13 @@ cover it.
 
 ## What this does not prove
 
-It does not prove that the committed JSON/YAML match a fresh scrape of the
-spec, that the Perl/Node generators run, or anything about YAML parser
-conformance.
+It does not prove that the committed spec text matches a fresh scrape of the
+spec, that the Node generator runs, or anything about YAML parser conformance.
+
+The two Perl generators are covered separately by
+`.github/workflows/grammar-regen-coverage.yml`. It rebuilds
+`yaml-spec-1.2.yaml` and `yaml-spec-1.2-comments.yaml` byte for byte from the
+committed files, checks all four grammar files against `SHA256SUMS`, and holds
+coverage floors for the Perl tools (`smoke/coverage_gate.py`). The JSON is
+checked for equal structure, not rebuilt. If you change a grammar file on
+purpose, refresh the digests with `sha256sum yaml-spec-1.2* > SHA256SUMS`.

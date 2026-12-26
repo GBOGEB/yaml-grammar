@@ -1,0 +1,78 @@
+name: YAML grammar regeneration, coverage and hashes
+
+# JADE H10: statement and branch coverage floors for the grammar tools, with
+#   negative tests (a changed production, every kind of parity difference).
+# JADE H11: the committed grammar files are rebuilt byte for byte from the spec
+#   text and match SHA256SUMS; the receipt binds the digests to the commit.
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regen-coverage:
+    name: Rebuild grammar from spec text, coverage floors, hashes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      LC_ALL: C.UTF-8
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Perl toolchain from the Ubuntu 24.04 archive
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libyaml-pp-perl libio-all-perl libxxx-perl libdevel-cover-perl
+          dpkg-query -W -f='${Package} ${Version}\n' libyaml-pp-perl libio-all-perl libxxx-perl libdevel-cover-perl perl
+
+      - name: Committed files match SHA256SUMS
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          sha256sum --strict -c SHA256SUMS
+
+      - name: Rebuild and negative tests under coverage (minimum 10)
+        env:
+          PERL5OPT: -MDevel::Cover=-db,/tmp/grammar-cover,-silent,1
+        run: |
+          set -euo pipefail
+          python smoke/test_grammar_regen.py -v 2>&1 | tee "$RUNNER_TEMP/regen.log"
+          ran=$(sed -n 's/^Ran \([0-9]*\) tests\{0,1\} in.*/\1/p' "$RUNNER_TEMP/regen.log")
+          if [ -z "$ran" ] || [ "$ran" -lt 10 ]; then
+            echo "::error title=Zero-test guard::ran '${ran:-0}' tests, expected >= 10"
+            exit 1
+          fi
+
+      - name: Coverage floors and source-bound receipt
+        run: |
+          set -euo pipefail
+          cover /tmp/grammar-cover -report text > "$RUNNER_TEMP/coverage.txt"
+          python smoke/coverage_gate.py --receipt "$RUNNER_TEMP/grammar-receipt.json" \
+            --source-sha "$SOURCE_SHA" < "$RUNNER_TEMP/coverage.txt"
+          git diff --exit-code
+
+      - name: Keep the receipt
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: grammar-receipt-${{ env.SOURCE_SHA }}
+          path: |
+            ${{ runner.temp }}/grammar-receipt.json
+            ${{ runner.temp }}/coverage.txt
+          if-no-files-found: warn
