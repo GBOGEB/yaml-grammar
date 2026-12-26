@@ -16,8 +16,9 @@ branch protection, or an authorized release.
 
 ## Non-compensating JADE blockers
 
-- H04: fully pinned offline reproducible generation remains unverified;
-  existing Makefile uses an origin/node_modules worktree and lynx.
+- H04: the YAML and comments files are rebuilt offline from the committed spec
+  text (`grammar-regen-coverage.yml`). The JSON generator and the `lynx` scrape
+  are not; the Makefile still uses an origin/node_modules worktree.
 - H05: source smoke does not establish a complete native B0/parser suite.
 - H07/H08/H09: security scan, effective protection, rejected RED canary
   and eligible independent review require separate receipts.
